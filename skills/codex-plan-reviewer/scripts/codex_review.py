@@ -137,17 +137,69 @@ def call_codex(prompt: str) -> tuple[int, str]:
 def parse_findings(response: str) -> list[dict]:
     """Extract structured findings from codex response."""
     findings = []
-    # Match FINDING-N: SEVERITY\ndescription\nSUGGESTION: suggestion
-    pattern = r'FINDING-(\d+):\s*(CRITICAL|MAJOR|MINOR)\s*\n(.*?)(?=SUGGESTION:)\s*SUGGESTION:\s*(.*?)(?=FINDING-\d+:|VERDICT:|$)'
-    matches = re.finditer(pattern, response, re.DOTALL | re.IGNORECASE)
+    finding_pattern = re.compile(
+        r"^FINDING-(\d+):\s*(CRITICAL|MAJOR|MINOR)(?:\s*\[(.*?)\])?\s*$",
+        re.IGNORECASE | re.MULTILINE,
+    )
+    matches = list(finding_pattern.finditer(response))
 
-    for match in matches:
-        findings.append({
+    for index, match in enumerate(matches):
+        block_start = match.end()
+        block_end = matches[index + 1].start() if index + 1 < len(matches) else len(response)
+        block = response[block_start:block_end]
+        block = re.split(r"^\s*VERDICT:\s*", block, maxsplit=1, flags=re.IGNORECASE | re.MULTILINE)[0]
+
+        suggestion_match = re.search(r"^\s*SUGGESTION:\s*(.*)$", block, re.IGNORECASE | re.MULTILINE | re.DOTALL)
+        if suggestion_match:
+            body = block[:suggestion_match.start()].strip()
+            suggestion = suggestion_match.group(1).strip()
+        else:
+            body = block.strip()
+            suggestion = ""
+
+        counterargument = None
+        counterargument_match = re.search(
+            r"^\s*COUNTERARGUMENT:\s*(.*)$",
+            body,
+            re.IGNORECASE | re.MULTILINE | re.DOTALL,
+        )
+        if counterargument_match:
+            description_body = body[:counterargument_match.start()].strip()
+            counterargument = counterargument_match.group(1).strip()
+        else:
+            description_body = body
+
+        history_reference = None
+        description_lines = []
+        for line in description_body.splitlines():
+            stripped = line.strip()
+            if not stripped:
+                continue
+            if stripped.lower().startswith("previously raised in round "):
+                history_reference = stripped
+                continue
+            description_lines.append(stripped)
+
+        description = "\n".join(description_lines).strip()
+        if not description and history_reference:
+            description = history_reference
+
+        tags = [tag.strip().upper() for tag in (match.group(3) or "").split(",") if tag.strip()]
+        finding = {
             "id": f"F-{match.group(1)}",
             "severity": match.group(2).upper(),
-            "description": match.group(3).strip(),
-            "suggestion": match.group(4).strip(),
-        })
+            "description": description,
+            "suggestion": suggestion,
+        }
+        if tags:
+            finding["tags"] = tags
+            finding["re_raised"] = "RE-RAISED" in tags
+        if history_reference:
+            finding["history_reference"] = history_reference
+        if counterargument:
+            finding["counterargument"] = counterargument
+
+        findings.append(finding)
 
     return findings
 

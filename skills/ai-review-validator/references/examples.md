@@ -85,12 +85,14 @@ parsed = {
                old_str="event.position()",
                new_str="LogicalPosition::new(x, y)")
    bash_tool "cargo build && cargo test"
+   bash_tool "git add -- src/window.rs"
+   bash_tool "git diff --cached --stat"
    
    # ✅ CORRECT: Include AI Review URL in commit
    bash_tool 'git commit -m "fix: Replace MouseEvent with LogicalPosition
 
 Apply AI Review suggestion
-Verified confidence: 80/100
+Verified with confidence: 80/100
 
 AI-Review: https://github.com/UniClipboard/UniClipboard/pull/158#discussion_r2734386595
 Resolves: https://github.com/UniClipboard/UniClipboard/pull/158#discussion_r2734386595"'
@@ -221,13 +223,22 @@ bash_tool "cargo clippy"
 for file in files:
     str_replace(...)
 
-# Single commit
+bash_tool "git add -- src/main.rs src/utils.rs src/config.rs"
+bash_tool "git diff --cached --name-only"
+
+# Single commit with AI Review traceability
 bash_tool 'git commit -m "chore: Remove unused imports
 
-Files:
+Apply AI Review suggestion
+Verified with confidence: 95/100
+
+Modified files:
 - src/main.rs
 - src/utils.rs  
-- src/config.rs"'
+- src/config.rs
+
+AI-Review: https://github.com/user/repo/pull/123#discussion_r321
+Resolves: https://github.com/user/repo/pull/123#discussion_r321"'
 ```
 
 **Output:**

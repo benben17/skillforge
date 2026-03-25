@@ -197,9 +197,14 @@ str_replace(
 bash_tool "<build_command>"
 bash_tool "<test_command>"
 
+# Stage ONLY the files touched by this verified suggestion
+# Never use `git add .` here; it can capture unrelated user changes
+bash_tool 'git add -- <file1> <file2>'
+bash_tool 'git diff --cached --stat'
+bash_tool 'git diff --cached'
+
 # CRITICAL: Commit MUST include AI Review URL reference
 # This is NON-NEGOTIABLE - the commit message MUST link to the original AI Review
-bash_tool 'git add .'
 bash_tool 'git commit -m "fix: <summary>
 
 Apply AI Review suggestion
@@ -267,6 +272,11 @@ str_replace(...)
 # Verify
 bash_tool "<build_command>"
 bash_tool "<test_command>"
+
+# Stage only the validated files and confirm the staged diff is scoped correctly
+bash_tool 'git add -- <file1> <file2>'
+bash_tool 'git diff --cached --stat'
+bash_tool 'git diff --cached'
 
 # Commit with AI Review URL (MANDATORY)
 bash_tool 'git commit -m "fix: <summary>
@@ -336,6 +346,10 @@ Process all files, create single atomic commit:
 for file in affected_files:
     str_replace(...)
 
+# Stage only the affected files from this suggestion
+bash_tool 'git add -- <file1> <file2>'
+bash_tool 'git diff --cached --name-only'
+
 # MUST include AI Review URL
 bash_tool 'git commit -m "fix: <summary>
 
@@ -365,9 +379,11 @@ if docs_result != experimental_result:
 
 ```bash
 # If tests fail after applying
-bash_tool "git reset --hard HEAD"
+bash_tool 'git restore --staged --worktree --source=HEAD -- <affected_files>'
 return "REJECT", "Tests fail after applying suggestion"
 ```
+
+If the suggestion touched new files or the restore scope is ambiguous, stop and ask the user before reverting. Never use `git reset --hard` for this workflow.
 
 ## Safety Principles
 
@@ -375,8 +391,9 @@ return "REJECT", "Tests fail after applying suggestion"
 2. **Provide evidence** - Show docs, compilation output, test results
 3. **Be transparent** - Explain confidence scoring
 4. **Safety first** - Verify builds/tests before committing
-5. **MANDATORY: Link to AI Review in commit** - Every commit MUST include the original AI Review comment URL in the commit message. Use both `AI-Review:` and `Resolves:` fields.
-6. **Human-in-loop** - Flag uncertain cases for review
+5. **Stage narrowly** - Stage only the files validated for this suggestion, then inspect the staged diff before committing.
+6. **MANDATORY: Link to AI Review in commit** - Every commit MUST include the original AI Review comment URL in the commit message. Use both `AI-Review:` and `Resolves:` fields.
+7. **Human-in-loop** - Flag uncertain cases for review
 
 **Critical Commit Message Requirement:**
 
@@ -448,5 +465,4 @@ For comprehensive examples of different scenarios, see `references/examples.md`:
 - Low confidence rejection (false positive detection)
 - Multiple file batch processing
 - Conflicting information handling
-
 

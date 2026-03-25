@@ -6,6 +6,7 @@ Before committing ANY changes from AI Review validation, verify ALL items:
 
 - [ ] **AI Review URL saved**: Original GitHub comment URL is stored and accessible
 - [ ] **Changes applied**: Code modifications are complete
+- [ ] **Stage scope reviewed**: Only files from this AI Review suggestion are staged
 - [ ] **Build passes**: `cargo build` or equivalent succeeds
 - [ ] **Tests pass**: All tests still passing
 
@@ -18,6 +19,19 @@ Before committing ANY changes from AI Review validation, verify ALL items:
 3. [ ] **Confidence score**: "Verified with confidence: XX/100"
 4. [ ] **AI-Review field**: `AI-Review: <github_url>`
 5. [ ] **Resolves field**: `Resolves: <github_url>`
+
+**MANDATORY staging flow before commit:**
+```bash
+git add -- <validated_file1> <validated_file2>
+git diff --cached --stat
+git diff --cached
+```
+
+Never use:
+```bash
+git add .
+```
+That can commit unrelated work already present in the repository.
 
 **Template:**
 ```
@@ -111,7 +125,12 @@ Check that it contains:
 3. ✅ "AI-Review: https://github.com/..."
 4. ✅ "Resolves: https://github.com/..."
 
-If ANY of these are missing, amend the commit:
+Before commit, also verify the staged files:
 ```bash
-git commit --amend
+git diff --cached --name-only
+```
+
+If the staged diff includes unrelated files, unstage them before committing:
+```bash
+git restore --staged -- <unrelated_file>
 ```
